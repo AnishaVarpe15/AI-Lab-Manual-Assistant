@@ -202,38 +202,23 @@ if uploaded_file:
 
                         
 
-                        try:
-                            response = client.models.generate_content(
-                                model="gemini-2.0-flash",
-                                contents=f"""
-                                You are a helpful lab assistant.
+                    
+                        response = client.models.generate_content(
+                            model="gemini-2.0-flash",
+                            contents=f"""
+                            You are a helpful lab assistant.
 
-                                Answer based on this experiment:
-                                {experiment_text}
+                            Answer based on this experiment:
+                            {experiment_text}
 
-                                Question: {question}
-                                """
-                            )
+                            Question: {question}
+                            """
+                        )
 
-                            st.subheader("AI Answer")
-                            st.write(response.text)
+                        st.subheader("AI Answer")
+                        st.write(response.text)
 
-                        except Exception as e:
-                            st.warning("AI not available right now. Showing best possible answer from manual.")
-
-    # SMART FALLBACK
-                            sentences = re.split(r'[.!?]', experiment_text)
-
-                            answers = []
-                            for s in sentences:
-                                if any(word in s.lower() for word in question.lower().split()):
-                                    answers.append(s.strip())
-
-                            if answers:
-                                for a in answers[:5]:
-                                    st.write(a)
-                            else:
-                                st.write(experiment_text[:500])
+                        
                         
                     
 # PROCEDURE QUESTION
@@ -249,37 +234,23 @@ if uploaded_file:
                     else:
 
                         st.write("Using AI to find answer...")
-                        try:
-                            response = client.models.generate_content(
-                                model="gemini-2.0-flash",
-                                contents=f"""
-                                You are a helpful lab assistant.
+                        
+                        response = client.models.generate_content(
+                            model="gemini-2.0-flash",
+                            contents=f"""
+                            You are a helpful lab assistant.
 
-                                Answer based on this experiment:
-                                {experiment_text}
+                            Answer based on this experiment:
+                            {experiment_text}
 
-                                Question: {question}
-                                """
-                            )
+                            Question: {question}
+                            """
+                        )
 
-                            st.subheader("AI Answer")
-                            st.write(response.text)
+                        st.subheader("AI Answer")
+                        st.write(response.text)
 
-                        except Exception as e:
-                            st.warning("AI not available right now. Showing best possible answer from manual.")
-
-                            sentences = re.split(r'[.!?]', experiment_text)
-
-                            answers = []
-                            for s in sentences:
-                                if any(word in s.lower() for word in question.lower().split()):
-                                    answers.append(s.strip())
-
-                            if answers:
-                                for a in answers[:5]:
-                                    st.write(a)
-                            else:
-                                st.write(experiment_text[:500])
+                        
 
 
 # APPARATUS QUESTION
@@ -296,47 +267,7 @@ if uploaded_file:
 
                         st.write("Generating answer...")
 
-                        try:
-                            response = client.models.generate_content(
-                                model="gemini-2.0-flash",
-                                contents=f"""
-                                You are a helpful lab assistant.
-
-                                Answer based on this experiment:
-                                {experiment_text}
-
-                                Question: {question}
-                                """
-                            )
-
-                            st.subheader("AI Answer")
-                            st.write(response.text)
-
-                        except Exception as e:
-                            st.warning("AI not available right now. Showing best possible answer from manual.")
-
-                            sentences = re.split(r'[.!?]', experiment_text)
-
-                            answers = []
-                            for s in sentences:
-                                if any(word in s.lower() for word in question.lower().split()):
-                                    answers.append(s.strip())
-
-                            if answers:
-                                for a in answers[:5]:
-                                    st.write(a)
-                            else:
-                                st.write(experiment_text[:500])
-
-# GENERAL QUESTION
-
-                # GENERAL QUESTION (AI Powered)
-
-                else:
-
-                    st.write("Generating answer...")
-
-                    try:
+                
                         response = client.models.generate_content(
                             model="gemini-2.0-flash",
                             contents=f"""
@@ -352,18 +283,29 @@ if uploaded_file:
                         st.subheader("AI Answer")
                         st.write(response.text)
 
-                    except Exception as e:
-                        st.warning("AI not available right now. Showing best possible answer from manual.")
+                       
 
-                        sentences = re.split(r'[.!?]', experiment_text)
+# GENERAL QUESTION
 
-                        answers = []
-                        for s in sentences:
-                            if any(word in s.lower() for word in question.lower().split()):
-                                answers.append(s.strip())
+                # GENERAL QUESTION (AI Powered)
 
-                        if answers:
-                            for a in answers[:5]:
-                                st.write(a)
-                        else:
-                            st.write(experiment_text[:500])
+                else:
+
+                    st.write("Generating answer...")
+
+            
+                    response = client.models.generate_content(
+                        model="gemini-2.0-flash",
+                        contents=f"""
+                        You are a helpful lab assistant.
+                        Answer based on this experiment:
+                        {experiment_text}
+
+                        Question: {question}
+                        """
+                    )
+
+                st.subheader("AI Answer")
+                st.write(response.text)
+
+                    
