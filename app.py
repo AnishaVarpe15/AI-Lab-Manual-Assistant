@@ -2,8 +2,13 @@ import streamlit as st
 import PyPDF2
 import re
 from google import genai
+from dotenv import load_dotenv
+import os
 
-client = genai.Client(api_key="AIzaSyAzHEcL8dGn5OW9TkYZKuuAvNPauQXJHCc")
+load_dotenv()
+api_key = os.getenv("GEMINI _API_KEY")
+
+client = genai.Client(api_key=api_key)
 
 
 # -----------------------------------
@@ -363,3 +368,4 @@ if uploaded_file:
                         else:
                             st.write(experiment_text[:500])
                     
+ 
