@@ -87,7 +87,7 @@ def extract_section(text, section_names, next_sections):
         else:
             return text[start:start+700].strip()
 
-    return None
+    return ""
 
 
 # -----------------------------------
@@ -121,7 +121,7 @@ if uploaded_file:
 # Detect Experiments
 # -----------------------------------
 
-    exp_numbers = re.findall(r'\n\s*(\d{1,2})\.\s', text)
+    exp_numbers = re.findall(r'Experiment\s*(\d+)', text, re.IGNORECASE)
 
     exp_numbers = sorted(list(set(exp_numbers)), key=int)
 
@@ -155,10 +155,10 @@ if uploaded_file:
 
         exp_num = re.search(r'\d+', selected_exp).group()
 
-        start_match = re.search(rf'\n\s*{exp_num}\.\s', text)
+        start_match = re.search(rf'Experiment\s*{exp_num}', text, re.IGNORECASE)
 
         next_exp = int(exp_num) + 1
-        end_match = re.search(rf'\n\s*{next_exp}\.\s', text)
+        end_match = re.search(rf'Experiment\s*{next_exp}', text, re.IGNORECASE)
 
 
         if start_match:
@@ -176,7 +176,7 @@ if uploaded_file:
 # -----------------------------------
 # Extract Sections
 # -----------------------------------
-
+        
             aim = extract_section(
                 experiment_text,
                 ["aim", "objective"],
@@ -191,30 +191,113 @@ if uploaded_file:
 
             procedure = extract_section(
                 experiment_text,
-                ["procedure", "method", "steps"],
-                ["result", "observation", "conclusion"]
+                ["procedure", "method", "steps", "process", "working"],
+                ["result", "observation", "conclusion", "output"]
+            )
+            # 🔥 FALLBACK: detect numbered steps if procedure not found
+            if not procedure:
+                lines = experiment_text.split("\n")
+            
+                step_lines = []
+                for line in lines:
+                    line = line.strip()
+                    if re.match(r'^\d+[\.\)]', line):   # matches 1.  2) etc
+                        step_lines.append(line)
+            
+                if step_lines:
+                    procedure = "\n".join(step_lines[:10])  # take first 10 steps
+            theory = extract_section(
+                experiment_text,
+                ["theory", "principle"],
+                ["procedure", "method", "steps"]
             )
 
+            result = extract_section(
+                experiment_text,
+                ["result", "output"],
+                ["conclusion", "observation"]
+            )
+
+            conclusion = extract_section(
+                experiment_text,
+                ["conclusion"],
+                ["precaution", "viva", "discussion"]
+            )
+            viva = extract_section(
+                experiment_text,
+                ["viva", "questions", "oral questions"],
+                ["experiment", "result", "conclusion"]
+            )
+            #DEBUG (temporary)
+            st.write("🔍 DEBUG TEXT BELOW:")
+            st.write(experiment_text[:1000])
 
 # -----------------------------------
 # Display Procedure
 # -----------------------------------
 
-            st.header("Procedure")
+            st.header("📘 Experiment Details")
 
+            if aim:
+                st.subheader("🎯 Aim")
+                st.write(aim)
+
+            # THEORY
+            if theory:
+                st.subheader("📖 Theory")
+                st.write(theory)
+            # APPARATUS
+            if apparatus:
+                st.subheader("🧰 Apparatus")
+                st.write(apparatus)
+
+            # PROCEDURE
             if procedure:
-
+                st.subheader("🧪 Procedure")
                 st.write(procedure)
-
             else:
-
-                st.warning(
-                    "Procedure not clearly detected. Showing experiment content."
+                st.warning("Procedure not found, showing detected steps instead.")
+                st.write(procedure if procedure else experiment_text[:500])
+            # RESULT
+            if result:
+                st.subheader("📊 Result")
+                st.write(result)
+                
+            # CONCLUSION
+            if conclusion:
+                st.subheader("✅ Conclusion")
+                st.write(conclusion)
+            # 🎤 VIVA QUESTIONS
+            if viva:
+                st.subheader("🎤 Viva Questions")
+                st.write(viva)
+            elif not viva:
+                 st.subheader("🎤 Viva Questions (AI Generated)")
+                 viva_answer = get_ai_answer(
+                    "Generate 5 short viva questions based on this experiment. Only questions, no answers.",
+                     experiment_text
                 )
+                
+                 st.write(viva_answer)
+            if not theory:
+                theory = experiment_text[:500]
+# -----------------------------------
+# 📄 Generate Notes Section
+# -----------------------------------
 
-                st.write(experiment_text[:2000])
-
-
+            st.header("📄 Smart Notes Generator")
+            
+            if st.button("Generate Notes"):
+            
+                st.write("Generating notes for revision...")
+            
+                notes = get_ai_answer(
+                    "Create short exam revision notes for this experiment. Include aim, theory, procedure, and result in concise bullet points.",
+                    experiment_text
+                )
+            
+                st.subheader("📝 Generated Notes")
+                st.write(notes)
 # -----------------------------------
 # Question Section
 # -----------------------------------
@@ -239,7 +322,46 @@ if uploaded_file:
                         st.subheader("Aim")
 
                         st.write(aim)
+                    # 🔥 SIMPLE THEORY EXPLANATION
+                    elif "explain theory" in q or "simple theory" in q:
+                    
+                        st.write("Generating simplified explanation...")
+                    
+                        answer = get_ai_answer(
+                            "Explain the theory of this experiment in very simple student-friendly language.",
+                            experiment_text
+                        )
+                    
+                        st.subheader("📖 Simple Theory")
+                        st.write(answer)
+                    
+                    
+                    # 🔥 SHORT STEPS
+                    elif "short steps" in q or "steps in short" in q:
+                    
+                        st.write("Generating short steps...")
+                    
+                        answer = get_ai_answer(
+                            "Give short and clear step-by-step procedure in bullet points.",
+                            experiment_text
+                        )
 
+                        st.subheader("🧪 Short Steps")
+                        st.write(answer)
+
+
+                    # 🔥 SUMMARY
+                    elif "summary" in q or "summarize" in q:
+                    
+                        st.write("Generating summary...")
+                    
+                        answer = get_ai_answer(
+                            "Summarize this experiment in 5-6 simple points for revision.",
+                            experiment_text
+                        )
+
+                        st.subheader("📌 Summary")
+                        st.write(answer)
                     else:
                         st.write("Using AI to find answer...")
                         answer = get_ai_answer(question, experiment_text)
