@@ -16,11 +16,15 @@ def get_ai_answer(question, experiment_text):
     context = experiment_text[:3000]
 
     prompt = f"""
-You are a helpful lab assistant.
+You are a precise lab assistant.
 
-Answer using ONLY the experiment content.
+Rules:
+- Answer only from given content
+- Keep answers short and clear
+- Use bullet points if possible
+- Do not guess
 
-If answer is not present, say:
+If not found, say:
 "Not available in the lab manual."
 
 Context:
@@ -58,7 +62,6 @@ Question:
 st.set_page_config(page_title="LabSaarthi", layout="wide")
 
 st.title("LabSaarthi – AI Lab Manual Assistant")
-
 st.write(
 "Upload your lab manual PDF and explore experiments. "
 "The assistant extracts procedures and answers questions from the manual."
@@ -69,27 +72,31 @@ st.write(
 # -----------------------------------
 
 def extract_section(text, section_names, next_sections):
+    text = re.sub(r'\r', '\n', text)
 
-    pattern = r'(' + '|'.join(section_names) + r')\s*[:\-]?\s*'
-    match = re.search(pattern, text, re.IGNORECASE)
+    pattern = r'(?i)(' + '|'.join(section_names) + r')\s*[:\-]?\s*\n'
+    match = re.search(pattern, text)
 
     if match:
-
         start = match.end()
 
-        next_pattern = r'(' + '|'.join(next_sections) + r')\s*[:\-]?'
-        next_match = re.search(next_pattern, text[start:], re.IGNORECASE)
+        next_pattern = r'(?i)\n\s*(' + '|'.join(next_sections) + r')\s*[:\-]?'
+        next_match = re.search(next_pattern, text[start:])
 
         if next_match:
             end = start + next_match.start()
-            return text[start:end].strip()
-
         else:
-            return text[start:start+700].strip()
+            end = start + 800   # increased range
+
+        content = text[start:end].strip()
+
+        # Clean formatting
+        content = re.sub(r'\n+', '\n', content)
+        content = re.sub(r'•', '-', content)
+
+        return content
 
     return ""
-
-
 # -----------------------------------
 # Upload PDF
 # -----------------------------------
@@ -194,6 +201,21 @@ if uploaded_file:
                 ["procedure", "method", "steps", "process", "working"],
                 ["result", "observation", "conclusion", "output"]
             )
+            observations = extract_section(
+                experiment_text,
+                ["observation", "observations"],
+                ["calculation", "result"]
+            )
+            precautions = extract_section(
+                experiment_text,
+                ["precaution", "precautions"],
+                ["error", "sources of error", "viva", "questions"]
+            )
+            errors = extract_section(
+                experiment_text,
+                ["error", "sources of error"],
+                ["viva", "questions", "experiment", "result"]
+            )
             # 🔥 FALLBACK: detect numbered steps if procedure not found
             if not procedure:
                 lines = experiment_text.split("\n")
@@ -228,10 +250,7 @@ if uploaded_file:
                 ["viva", "questions", "oral questions"],
                 ["experiment", "result", "conclusion"]
             )
-            #DEBUG (temporary)
-            st.write("🔍 DEBUG TEXT BELOW:")
-            st.write(experiment_text[:1000])
-
+        
 # -----------------------------------
 # Display Procedure
 # -----------------------------------
@@ -241,32 +260,74 @@ if uploaded_file:
             if aim:
                 st.subheader("🎯 Aim")
                 st.write(aim)
-
+            st.divider()
             # THEORY
             if theory:
                 st.subheader("📖 Theory")
                 st.write(theory)
+            st.divider()
             # APPARATUS
             if apparatus:
                 st.subheader("🧰 Apparatus")
                 st.write(apparatus)
+            st.divider()
 
             # PROCEDURE
             if procedure:
                 st.subheader("🧪 Procedure")
-                st.write(procedure)
-            else:
-                st.warning("Procedure not found, showing detected steps instead.")
-                st.write(procedure if procedure else experiment_text[:500])
+             
+                steps = re.split(r'\n|\d+\.', procedure)
+             
+                clean_steps = []
+                for step in steps:
+                     step = step.strip()
+                     if len(step) > 10:
+                         clean_steps.append(step)
+             
+                for i, step in enumerate(clean_steps, 1):
+                     st.write(f"{i}. {step}")
+            st.divider()
             # RESULT
             if result:
                 st.subheader("📊 Result")
                 st.write(result)
-                
+            st.divider()
+            # 📊 OBSERVATIONS
+            st.subheader("📊 Observations")
+
+            if observations:
+                st.write("Voltage (V) | Current (I)")
+                st.write("----------------|----------------")
+            
+                lines = observations.split("\n")
+            
+                for line in lines:
+                    numbers = re.findall(r'\d+\.?\d*', line)
+                    if len(numbers) >= 2:
+                        st.write(f"{numbers[0]} V | {numbers[1]} A")
+            else:
+                st.write("Not found")
+                                    
+            st.divider()
+            st.subheader("📈 Graph Insight")
+
+            st.write("The graph between Voltage (V) and Current (I) is a straight line passing through origin, verifying Ohm's Law.")
+            # ⚠️ PRECAUTIONS
+            st.subheader("⚠️ Precautions")
+            st.write(precautions if precautions else "Not found")
+            
+            st.divider()
+            # ❌ SOURCES OF ERROR
+            st.subheader("❌ Sources of Error")
+            st.write(errors if errors else "Not found")
+            
+            st.divider()
+    
             # CONCLUSION
             if conclusion:
                 st.subheader("✅ Conclusion")
                 st.write(conclusion)
+            st.divider()
             # 🎤 VIVA QUESTIONS
             if viva:
                 st.subheader("🎤 Viva Questions")
@@ -298,6 +359,58 @@ if uploaded_file:
             
                 st.subheader("📝 Generated Notes")
                 st.write(notes)
+# -----------------------------------
+# ⚠️ Safety Tips (AI)
+# -----------------------------------
+
+            st.header("⚠️ Safety Tips")
+
+            if st.button("Show Safety Guidelines"):
+            
+                st.write("Generating safety tips...")
+            
+                safety = get_ai_answer(
+                    """You are a lab safety expert.
+            
+            Give ONLY 5 safety precautions.
+            
+            Rules:
+            - Only bullet points
+            - No apparatus names
+            - Each point max 8 words
+            """,
+                    experiment_text
+                )
+            
+                # 🔥 FILTER LOGIC (INSIDE BUTTON ONLY)
+                blocked_words = ["ammeter", "voltmeter", "resistor", "rheostat", "power", "wire", "breadboard"]
+            
+                filtered_lines = []
+            
+                for line in safety.split("\n"):
+                    line_lower = line.lower()
+                    line = line.strip()
+            
+                    if any(word in line_lower for word in blocked_words):
+                        continue
+            
+                    if len(line) < 80 and ("•" in line or "-" in line):
+                        filtered_lines.append(line)
+            
+                # ✅ Final output
+                if filtered_lines:
+                    safety = "\n".join(filtered_lines)
+                else:
+                    safety = """• Ensure proper connections
+            • Avoid short circuits
+            • Do not touch live wires
+            • Switch off power after use
+            • Handle equipment carefully"""
+            
+                st.subheader("🛡️ Safety Guidelines")
+                st.write(safety)
+            
+            st.divider()
 # -----------------------------------
 # Question Section
 # -----------------------------------
