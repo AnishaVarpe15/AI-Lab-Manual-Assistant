@@ -53,7 +53,43 @@ Question:
             return "\n".join(answers[:5])
         else:
             return experiment_text[:500]
-
+def generate_viva(experiment_text):
+        prompt = f"""
+    You are a lab examiner.
+    
+    Generate 5 viva questions based on this experiment.
+    
+    Rules:
+    - Only questions
+    - One question per line
+    - Start with numbers (1,2,3...)
+    - Do NOT explain anything
+    - Do NOT copy theory
+    - Keep questions short
+    
+    Experiment:
+    {experiment_text[:2000]}
+    """
+    
+        try:
+            response = client.chat.completions.create(
+                    model="llama3-70b-8192",
+                messages=[{"role": "user", "content": prompt}]
+            )
+            return response.choices[0].message.content
+    
+        except:
+            lines = experiment_text.split("\n")
+        
+            keywords = []
+            for line in lines:
+                if len(line.strip()) > 20:
+                    keywords.append(line.strip())
+            # create simple dynamic questions
+            fallback_questions = []
+            for i, line in enumerate(keywords[:5], 1):
+                fallback_questions.append(f"{i}. Explain: {line[:50]}")
+            return "\n".join(fallback_questions)
 
 # -----------------------------------
 # Page Setup
@@ -74,7 +110,7 @@ st.write(
 def extract_section(text, section_names, next_sections):
     text = re.sub(r'\r', '\n', text)
 
-    pattern = r'(?i)(' + '|'.join(section_names) + r')\s*[:\-]?\s*\n'
+    pattern = r'(?i)(' + '|'.join(section_names) + r')\s*[:\-]?\s*'
     match = re.search(pattern, text)
 
     if match:
@@ -117,7 +153,13 @@ if uploaded_file:
 
         if page_text:
             text += page_text
-
+    if not text.strip():
+        st.error("❌ Could not extract text from PDF. Try another file.")
+        st.stop()
+    
+    st.success("✅ Text extracted successfully")
+        
+        
 
     # Preview
     st.subheader("Text Preview")
@@ -154,12 +196,15 @@ if uploaded_file:
                 "Choose Experiment",
                 experiments
             )
+    else:
+            st.warning("⚠️ No experiments detected. Showing full content.")
+            selected_exp = "Experiment 1"   # dummy fallback
 
 
 # -----------------------------------
 # Extract Selected Experiment
 # -----------------------------------
-
+    if selected_exp:
         exp_num = re.search(r'\d+', selected_exp).group()
 
         start_match = re.search(rf'Experiment\s*{exp_num}', text, re.IGNORECASE)
@@ -306,7 +351,7 @@ if uploaded_file:
                     if len(numbers) >= 2:
                         st.write(f"{numbers[0]} V | {numbers[1]} A")
             else:
-                st.write("Not found")
+                st.write(observations if observations else "Not found")
                                     
             st.divider()
             st.subheader("📈 Graph Insight")
@@ -329,17 +374,15 @@ if uploaded_file:
                 st.write(conclusion)
             st.divider()
             # 🎤 VIVA QUESTIONS
-            if viva:
-                st.subheader("🎤 Viva Questions")
+            st.subheader("🎤 Viva Questions")
+
+            if viva and "?" in viva:
                 st.write(viva)
-            elif not viva:
-                 st.subheader("🎤 Viva Questions (AI Generated)")
-                 viva_answer = get_ai_answer(
-                    "Generate 5 short viva questions based on this experiment. Only questions, no answers.",
-                     experiment_text
-                )
-                
-                 st.write(viva_answer)
+            else:
+                st.write("Generating viva questions...")
+                viva_answer = generate_viva(experiment_text)
+                st.write(viva_answer)
+            
             if not theory:
                 theory = experiment_text[:500]
 # -----------------------------------
@@ -359,6 +402,12 @@ if uploaded_file:
             
                 st.subheader("📝 Generated Notes")
                 st.write(notes)
+                st.download_button(
+                    label="📥 Download Notes",
+                    data=notes,
+                    file_name="experiment_notes.txt",
+                    mime="text/plain"
+                )
 # -----------------------------------
 # ⚠️ Safety Tips (AI)
 # -----------------------------------
